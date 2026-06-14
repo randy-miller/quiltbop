@@ -1,0 +1,7 @@
+<RCC>
+  <qresource prefix="/i18n">
+    <file alias="imgviewer_de.qm">/Users/randy/quilting/quilteditor/build/Qt_6_12_0_for_macOS-Debug/plugins/patternviewer/imgviewer_de.qm</file>
+    <file alias="imgviewer_en.qm">/Users/randy/quilting/quilteditor/build/Qt_6_12_0_for_macOS-Debug/plugins/patternviewer/imgviewer_en.qm</file>
+  </qresource>
+</RCC>
+

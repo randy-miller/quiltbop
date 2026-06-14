@@ -1,0 +1,63 @@
+{
+    "classes": [
+        {
+            "className": "PatternViewer",
+            "interfaces": [
+                [
+                    {
+                        "className": "ViewerInterface",
+                        "id": "\"org.qt-project.Qt.Examples.DocumentViewer.ViewerInterface/1.0\""
+                    }
+                ]
+            ],
+            "lineNumber": 13,
+            "object": true,
+            "qualifiedClassName": "PatternViewer",
+            "slots": [
+                {
+                    "access": "private",
+                    "index": 0,
+                    "lineNumber": 38,
+                    "name": "setupImageUi",
+                    "returnType": "void"
+                },
+                {
+                    "access": "private",
+                    "index": 1,
+                    "lineNumber": 39,
+                    "name": "clear",
+                    "returnType": "void"
+                },
+                {
+                    "access": "private",
+                    "index": 2,
+                    "lineNumber": 40,
+                    "name": "zoomIn",
+                    "returnType": "void"
+                },
+                {
+                    "access": "private",
+                    "index": 3,
+                    "lineNumber": 41,
+                    "name": "zoomOut",
+                    "returnType": "void"
+                },
+                {
+                    "access": "private",
+                    "index": 4,
+                    "lineNumber": 42,
+                    "name": "resetZoom",
+                    "returnType": "void"
+                }
+            ],
+            "superClasses": [
+                {
+                    "access": "public",
+                    "name": "ViewerInterface"
+                }
+            ]
+        }
+    ],
+    "inputFile": "patternviewer.h",
+    "outputRevision": 69
+}

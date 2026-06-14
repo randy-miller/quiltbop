@@ -1,0 +1,38 @@
+{
+	"backtrace" : 0,
+	"backtraceGraph" : 
+	{
+		"commands" : [],
+		"files" : 
+		[
+			"plugins/patternviewer/CMakeLists.txt"
+		],
+		"nodes" : 
+		[
+			{
+				"file" : 0
+			}
+		]
+	},
+	"dependencies" : 
+	[
+		{
+			"backtrace" : 0,
+			"id" : "abstractviewer::@5f5a17c01335469806cb"
+		}
+	],
+	"folder" : 
+	{
+		"name" : "QtInternalTargets"
+	},
+	"id" : "patternviewer_autogen_timestamp_deps::@00863a2b13075e53ac18",
+	"isGeneratorProvided" : true,
+	"name" : "patternviewer_autogen_timestamp_deps",
+	"paths" : 
+	{
+		"build" : "plugins/patternviewer",
+		"source" : "plugins/patternviewer"
+	},
+	"sources" : [],
+	"type" : "UTILITY"
+}

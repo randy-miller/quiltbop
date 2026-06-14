@@ -1,0 +1,7 @@
+set(__QT_DEPLOY_TARGETS "patternviewer;abstractviewer;quiltbop")
+set(__QT_DEPLOY_TARGET_patternviewer_FILE /Users/randy/quilting/quilteditor/build/Qt_6_12_0_for_macOS-Debug/plugins/libpatternviewer.dylib)
+set(__QT_DEPLOY_TARGET_patternviewer_TYPE MODULE_LIBRARY)
+set(__QT_DEPLOY_TARGET_abstractviewer_FILE /Users/randy/quilting/quilteditor/build/Qt_6_12_0_for_macOS-Debug/app/libabstractviewer.dylib)
+set(__QT_DEPLOY_TARGET_abstractviewer_TYPE SHARED_LIBRARY)
+set(__QT_DEPLOY_TARGET_quiltbop_FILE /Users/randy/quilting/quilteditor/build/Qt_6_12_0_for_macOS-Debug/app/QuiltBop.app/Contents/MacOS/QuiltBop)
+set(__QT_DEPLOY_TARGET_quiltbop_TYPE EXECUTABLE)

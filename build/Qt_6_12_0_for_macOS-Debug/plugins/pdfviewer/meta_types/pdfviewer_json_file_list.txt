@@ -1,0 +1,3 @@
+/Users/randy/quilting/quilteditor/build/Qt_6_12_0_for_macOS-Debug/plugins/pdfviewer/pdfviewer_autogen/include/../EWIEGA46WW/moc_hoverwatcher.cpp.json
+/Users/randy/quilting/quilteditor/build/Qt_6_12_0_for_macOS-Debug/plugins/pdfviewer/pdfviewer_autogen/include/../EWIEGA46WW/moc_pdfviewer.cpp.json
+/Users/randy/quilting/quilteditor/build/Qt_6_12_0_for_macOS-Debug/plugins/pdfviewer/pdfviewer_autogen/include/../EWIEGA46WW/moc_zoomselector.cpp.json

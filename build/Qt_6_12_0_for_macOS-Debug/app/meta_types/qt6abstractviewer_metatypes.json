@@ -1,0 +1,122 @@
+[
+    {
+        "classes": [
+            {
+                "className": "AbstractViewer",
+                "lineNumber": 27,
+                "object": true,
+                "qualifiedClassName": "AbstractViewer",
+                "signals": [
+                    {
+                        "access": "public",
+                        "index": 0,
+                        "lineNumber": 68,
+                        "name": "uiInitialized",
+                        "returnType": "void"
+                    },
+                    {
+                        "access": "public",
+                        "arguments": [
+                            {
+                                "name": "enabled",
+                                "type": "bool"
+                            }
+                        ],
+                        "index": 1,
+                        "lineNumber": 69,
+                        "name": "printingEnabledChanged",
+                        "returnType": "void"
+                    },
+                    {
+                        "access": "public",
+                        "arguments": [
+                            {
+                                "name": "message",
+                                "type": "QString"
+                            },
+                            {
+                                "name": "timeout",
+                                "type": "int"
+                            }
+                        ],
+                        "index": 2,
+                        "lineNumber": 70,
+                        "name": "showMessage",
+                        "returnType": "void"
+                    },
+                    {
+                        "access": "public",
+                        "arguments": [
+                            {
+                                "name": "message",
+                                "type": "QString"
+                            }
+                        ],
+                        "index": 3,
+                        "isCloned": true,
+                        "lineNumber": 70,
+                        "name": "showMessage",
+                        "returnType": "void"
+                    },
+                    {
+                        "access": "public",
+                        "arguments": [
+                            {
+                                "name": "fileName",
+                                "type": "QString"
+                            }
+                        ],
+                        "index": 4,
+                        "lineNumber": 71,
+                        "name": "documentLoaded",
+                        "returnType": "void"
+                    }
+                ],
+                "slots": [
+                    {
+                        "access": "public",
+                        "index": 5,
+                        "lineNumber": 74,
+                        "name": "print",
+                        "returnType": "void"
+                    },
+                    {
+                        "access": "protected",
+                        "arguments": [
+                            {
+                                "name": "enabled",
+                                "type": "bool"
+                            }
+                        ],
+                        "index": 6,
+                        "lineNumber": 99,
+                        "name": "maybeSetPrintingEnabled",
+                        "returnType": "void"
+                    },
+                    {
+                        "access": "protected",
+                        "index": 7,
+                        "lineNumber": 100,
+                        "name": "maybeEnablePrinting",
+                        "returnType": "void"
+                    },
+                    {
+                        "access": "protected",
+                        "index": 8,
+                        "lineNumber": 101,
+                        "name": "disablePrinting",
+                        "returnType": "void"
+                    }
+                ],
+                "superClasses": [
+                    {
+                        "access": "public",
+                        "name": "QObject"
+                    }
+                ]
+            }
+        ],
+        "inputFile": "abstractviewer.h",
+        "outputRevision": 69
+    }
+]

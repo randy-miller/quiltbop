@@ -1,0 +1,124 @@
+{
+	"backtrace" : 5,
+	"backtraceGraph" : 
+	{
+		"commands" : 
+		[
+			"add_custom_target",
+			"_qt_internal_add_phony_target",
+			"qt6_add_lupdate",
+			"qt6_add_translations",
+			"qt_add_translations",
+			"add_dependencies",
+			"_qt_internal_add_phony_target_dependencies"
+		],
+		"files" : 
+		[
+			"/Users/randy/Qt/6.12.0/macos/lib/cmake/Qt6/QtPublicCMakeHelpers.cmake",
+			"/Users/randy/Qt/6.12.0/macos/lib/cmake/Qt6LinguistTools/Qt6LinguistToolsMacros.cmake",
+			"plugins/patternviewer/CMakeLists.txt",
+			"app/CMakeLists.txt"
+		],
+		"nodes" : 
+		[
+			{
+				"file" : 2
+			},
+			{
+				"command" : 4,
+				"file" : 2,
+				"line" : 20,
+				"parent" : 0
+			},
+			{
+				"command" : 3,
+				"file" : 1,
+				"line" : 983,
+				"parent" : 1
+			},
+			{
+				"command" : 2,
+				"file" : 1,
+				"line" : 855,
+				"parent" : 2
+			},
+			{
+				"command" : 1,
+				"file" : 1,
+				"line" : 362,
+				"parent" : 3
+			},
+			{
+				"command" : 0,
+				"file" : 0,
+				"line" : 354,
+				"parent" : 4
+			},
+			{
+				"command" : 6,
+				"file" : 1,
+				"line" : 365,
+				"parent" : 3
+			},
+			{
+				"command" : 5,
+				"file" : 0,
+				"line" : 383,
+				"parent" : 6
+			},
+			{
+				"file" : 3
+			},
+			{
+				"command" : 4,
+				"file" : 3,
+				"line" : 47,
+				"parent" : 8
+			},
+			{
+				"command" : 3,
+				"file" : 1,
+				"line" : 983,
+				"parent" : 9
+			},
+			{
+				"command" : 2,
+				"file" : 1,
+				"line" : 855,
+				"parent" : 10
+			},
+			{
+				"command" : 6,
+				"file" : 1,
+				"line" : 365,
+				"parent" : 11
+			},
+			{
+				"command" : 5,
+				"file" : 0,
+				"line" : 383,
+				"parent" : 12
+			}
+		]
+	},
+	"dependencies" : 
+	[
+		{
+			"backtrace" : 7,
+			"id" : "quiltbop_lupdate::@00863a2b13075e53ac18"
+		},
+		{
+			"backtrace" : 13,
+			"id" : "quiltbop_lupdate1::@5f5a17c01335469806cb"
+		}
+	],
+	"id" : "update_translations::@00863a2b13075e53ac18",
+	"name" : "update_translations",
+	"paths" : 
+	{
+		"build" : "plugins/patternviewer",
+		"source" : "plugins/patternviewer"
+	},
+	"sources" : [],
+	"type" : "UTILITY"
+}

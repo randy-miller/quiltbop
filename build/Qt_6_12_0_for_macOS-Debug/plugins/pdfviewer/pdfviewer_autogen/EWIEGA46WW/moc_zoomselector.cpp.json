@@ -1,0 +1,88 @@
+{
+    "classes": [
+        {
+            "className": "ZoomSelector",
+            "lineNumber": 10,
+            "object": true,
+            "qualifiedClassName": "ZoomSelector",
+            "signals": [
+                {
+                    "access": "public",
+                    "arguments": [
+                        {
+                            "name": "zoomMode",
+                            "type": "QPdfView::ZoomMode"
+                        }
+                    ],
+                    "index": 0,
+                    "lineNumber": 24,
+                    "name": "zoomModeChanged",
+                    "returnType": "void"
+                },
+                {
+                    "access": "public",
+                    "arguments": [
+                        {
+                            "name": "zoomFactor",
+                            "type": "qreal"
+                        }
+                    ],
+                    "index": 1,
+                    "lineNumber": 25,
+                    "name": "zoomFactorChanged",
+                    "returnType": "void"
+                }
+            ],
+            "slots": [
+                {
+                    "access": "public",
+                    "arguments": [
+                        {
+                            "name": "zoomFactor",
+                            "type": "qreal"
+                        }
+                    ],
+                    "index": 2,
+                    "lineNumber": 18,
+                    "name": "setZoomFactor",
+                    "returnType": "void"
+                },
+                {
+                    "access": "public",
+                    "index": 3,
+                    "lineNumber": 20,
+                    "name": "reset",
+                    "returnType": "void"
+                },
+                {
+                    "access": "public",
+                    "index": 4,
+                    "lineNumber": 21,
+                    "name": "retranslate",
+                    "returnType": "void"
+                },
+                {
+                    "access": "private",
+                    "arguments": [
+                        {
+                            "name": "text",
+                            "type": "QString"
+                        }
+                    ],
+                    "index": 5,
+                    "lineNumber": 31,
+                    "name": "onCurrentTextChanged",
+                    "returnType": "void"
+                }
+            ],
+            "superClasses": [
+                {
+                    "access": "public",
+                    "name": "QComboBox"
+                }
+            ]
+        }
+    ],
+    "inputFile": "zoomselector.h",
+    "outputRevision": 69
+}
