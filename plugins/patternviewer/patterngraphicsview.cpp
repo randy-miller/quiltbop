@@ -15,23 +15,25 @@ PatternGraphicsView::~PatternGraphicsView() {
 void PatternGraphicsView::setScene(QGraphicsScene *scene) {
     QGraphicsView::setScene(scene);
 
-    QList<QGraphicsItem *> cursorItems;
-    m_cursorPoint = scene->addEllipse(QRectF(0,0,0,0), QPen(), QBrush());
-    cursorItems << m_cursorPoint;
-    m_cursorLine = scene->addLine(QLineF(), QPen());
-    cursorItems << m_cursorLine;
+    QMetaObject::invokeMethod(qApp, [this] {
+        QList<QGraphicsItem *> cursorItems;
+        m_cursorPoint = this->scene()->addEllipse(QRectF(0,0,0,0));
+        cursorItems << m_cursorPoint;
+        m_cursorLine = this->scene()->addLine(QLineF());
+        cursorItems << m_cursorLine;
 
-    m_cursor = scene->createItemGroup(cursorItems);
+        m_cursor = this->scene()->createItemGroup(cursorItems);
+    }, Qt::QueuedConnection);
 
 }
 
 void PatternGraphicsView::mouseMoveEvent(QMouseEvent *e) {
     QGraphicsView::mouseMoveEvent(e);
 
-    const auto cursor_radius = 10;
-    auto pointPen = QPen(Qt::cyan, Qt::PenStyle::DotLine);
+    const auto cursor_radius = 3;
+    auto pointPen = QPen(Qt::black, Qt::PenStyle::DotLine);
     pointPen.setWidth(3);
-    auto pointBrush = QBrush(Qt::black, Qt::BrushStyle::SolidPattern);
+    auto pointBrush = QBrush(Qt::gray, Qt::BrushStyle::SolidPattern);
 
     auto linePen = QPen(Qt::gray);
     linePen.setWidth(3);
@@ -43,21 +45,24 @@ void PatternGraphicsView::mouseMoveEvent(QMouseEvent *e) {
     // update cursor on main thread
     QMetaObject::invokeMethod(qApp, [this, x, y, pointPen, pointBrush, linePen, lineBrush, cursor_radius] {
         // draw cursor point at mouse
-        m_cursor->mapRectToItem(m_cursorPoint,
-            QRectF(QPointF(x - cursor_radius, y - cursor_radius), // top-left point
-            QSizeF(2 * cursor_radius, 2 * cursor_radius)) // dimensions
-        );
-        m_cursorPoint->setBrush(pointBrush);
-        m_cursorPoint->setPen(pointPen);
+        auto cursorRect = QRectF(QPointF(x - cursor_radius, y - cursor_radius), // top-left point
+                           QSizeF(2 * cursor_radius, 2 * cursor_radius));
+        if(cursorRect.isValid())
+            m_cursorPoint->setRect(cursorRect);
 
         // draw cursor line across mouse
         m_cursorLine->setLine(QLineF(
             QPointF(x, 0), // top point
-            QPointF(x, scene()->sceneRect().bottom())) // bottom point
+            QPointF(x, this->scene()->sceneRect().bottom())) // bottom point
         );
-        m_cursorLine->setPen(linePen);
 
-        m_cursorVisible = true;
+        if(!m_cursorVisible) {
+            m_cursorPoint->setBrush(pointBrush);
+            m_cursorPoint->setPen(pointPen);
+
+            m_cursorLine->setPen(linePen);
+            m_cursorVisible = true;
+        }
     }, Qt::QueuedConnection);
     qDebug() << "got event [" << e->pos().rx() << "," << e->pos().ry() << "]";
 }
