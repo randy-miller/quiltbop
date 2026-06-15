@@ -4,6 +4,7 @@
 #ifndef PATTERNVIEWER_H
 #define PATTERNVIEWER_H
 
+#include "patterngraphicsview.h"
 #include "viewerinterfaces.h"
 
 #include <QGraphicsView>
@@ -51,7 +52,7 @@ private:
     void enableZoomActions();
 
     QGraphicsScene *m_quiltingScene;
-    QGraphicsView *m_patternView;
+    PatternGraphicsView *m_patternView;
 
     QAction *m_zoomInAct{};
     QAction *m_zoomOutAct{};

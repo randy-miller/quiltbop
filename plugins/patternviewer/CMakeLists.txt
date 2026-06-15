@@ -6,6 +6,12 @@ qt_add_plugin(patternviewer
     patternviewer.cpp patternviewer.h
 )
 
+target_sources(patternviewer
+  PRIVATE
+    patterngraphicsview.h
+    patterngraphicsview.cpp
+)
+
 set_target_properties(patternviewer PROPERTIES
     LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/.."
 )

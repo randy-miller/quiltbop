@@ -3,6 +3,8 @@
 
 #include "patternviewer.h"
 
+#include "patterngraphicsview.h"
+
 #include <QFileDialog>
 #include <QLabel>
 #include <QMainWindow>
@@ -75,7 +77,7 @@ PatternViewer::~PatternViewer() = default;
 
 void PatternViewer::init(QFile *file, QWidget *parent, QMainWindow *mainWindow)
 {
-    m_patternView = new QGraphicsView();
+    m_patternView = new PatternGraphicsView();
     m_patternView->setFrameShape(QFrame::Box);
     m_patternView->setAlignment(Qt::AlignCenter);
 
