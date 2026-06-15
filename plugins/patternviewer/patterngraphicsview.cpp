@@ -17,10 +17,11 @@ void PatternGraphicsView::setScene(QGraphicsScene *scene) {
 
     QMetaObject::invokeMethod(qApp, [this] {
         QList<QGraphicsItem *> cursorItems;
-        m_cursorPoint = this->scene()->addEllipse(QRectF(0,0,0,0));
-        cursorItems << m_cursorPoint;
         m_cursorLine = this->scene()->addLine(QLineF());
         cursorItems << m_cursorLine;
+
+        m_cursorPoint = this->scene()->addEllipse(QRectF(0,0,0,0));
+        cursorItems << m_cursorPoint;
 
         m_cursor = this->scene()->createItemGroup(cursorItems);
     }, Qt::QueuedConnection);
