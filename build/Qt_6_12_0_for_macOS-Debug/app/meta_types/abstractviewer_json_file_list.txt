@@ -1,1 +1,0 @@
-/Users/randy/quilting/quilteditor/build/Qt_6_12_0_for_macOS-Debug/app/abstractviewer_autogen/include/../EWIEGA46WW/moc_abstractviewer.cpp.json

@@ -12,6 +12,12 @@ qt_standard_project_setup(REQUIRES 6.8
     I18N_TRANSLATED_LANGUAGES de
 )
 
+
+set(CMAKE_CXX_STANDARD 20)
+
+# Ensure the standard is a hard requirement (fails if the compiler doesn't support it)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
 add_compile_definitions(QT_NO_CAST_FROM_ASCII)
 
 add_subdirectory(plugins)

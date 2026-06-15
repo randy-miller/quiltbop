@@ -9,6 +9,7 @@
 #include <QToolBar>
 
 #include <QColorSpace>
+#include <QGraphicsRectItem>
 #include <QGuiApplication>
 #include <QIcon>
 #include <QImageReader>
@@ -74,13 +75,12 @@ PatternViewer::~PatternViewer() = default;
 
 void PatternViewer::init(QFile *file, QWidget *parent, QMainWindow *mainWindow)
 {
-    m_imageLabel = new QLabel(parent);
-    m_imageLabel->setFrameShape(QFrame::Box);
-    m_imageLabel->setAlignment(Qt::AlignCenter);
-    m_imageLabel->setScaledContents(true);
+    m_patternView = new QGraphicsView();
+    m_patternView->setFrameShape(QFrame::Box);
+    m_patternView->setAlignment(Qt::AlignCenter);
 
-    AbstractViewer::init(file, m_imageLabel, mainWindow);
-    setTranslationBaseName("imgviewer"_L1);
+    AbstractViewer::init(file, m_patternView, mainWindow);
+    setTranslationBaseName("patternviewer"_L1);
 
     QToolBar *toolBar = addToolBar();
     toolBar->addAction(m_zoomInAct);
@@ -105,14 +105,24 @@ QStringList PatternViewer::supportedMimeTypes() const
     return m_formats;
 }
 
+QStringList PatternViewer::supportedExtensions() const
+{
+    QStringList formatList = QStringList();
+    formatList.append(tr("bip"));
+
+    return formatList;
+}
+
 void PatternViewer::clear()
 {
-    m_imageLabel->setPixmap({});
-    m_maxScaleFactor = m_minScaleFactor = m_initialScaleFactor = m_scaleFactor = 1;
+    m_quiltingScene->clear();
+    m_quiltingScene->setBackgroundBrush(QColor("#cccccc"));
+    m_quiltingScene->update();
 }
 
 void PatternViewer::setupImageUi()
 {
+    // load the background image or .bip file
     openFile();
 }
 
@@ -122,44 +132,84 @@ void PatternViewer::openFile()
 #if QT_CONFIG(cursor)
     QGuiApplication::setOverrideCursor(Qt::WaitCursor);
 #endif
-    const QString name = m_file->fileName();
-    QImageReader reader(name);
-    const QImage origImage = reader.read();
-    if (origImage.isNull()) {
-        statusMessage(tr("Cannot read file %1:\n%2.")
-                      .arg(QDir::toNativeSeparators(name),
-                           reader.errorString()), tr("open"));
-        disablePrinting();
-#if QT_CONFIG(cursor)
-        QGuiApplication::restoreOverrideCursor();
-#endif
-        return;
+    QString name = m_file->fileName();
+    QString backgroundImageFilename = name;
+
+    // first try to parse a .bip file
+    for(QString &s: supportedExtensions()) {
+        if(name.contains(s)) {
+            // parse the .bip file
+            if (!m_file->open(QIODevice::ReadOnly | QIODevice::Text)) {
+                qWarning() << "Could not open file for reading:" << m_file->errorString();
+                return;
+            }
+
+            QTextStream in(m_file.get());
+            while (!in.atEnd()) {
+                QString text = in.readLine();
+                QRegularExpression re(tr("img=([\\w\\.]+)"));
+                QRegularExpressionMatch match = re.match(text);
+
+                QString foundName = match.captured(1);
+                if(!foundName.isNull()) {
+                    // search local dir for file specified
+                    backgroundImageFilename = QFileInfo(m_file->fileName()).absoluteDir().filePath(foundName);
+                } else {
+                    qWarning() << "Could not find image file specified, defaulting to blank canvas" << m_file->errorString();
+                }
+            }
+        }
     }
+
+    // load image file for background
+    QImageReader reader(backgroundImageFilename);
+    const QImage imgFromFile = reader.read();
+
+    QImage backgroundImage;
+    if (imgFromFile.isNull()) {
+        statusMessage(tr("Cannot read image file, defaulting to blank background"));
+        backgroundImage = QImage(QSize(500,500), QImage::Format_RGBA8888);
+
+    } else {
+        backgroundImage = imgFromFile.colorSpace().isValid()
+        ? imgFromFile.convertedToColorSpace(QColorSpace::SRgb)
+        : imgFromFile;
+    }
+
+    // initialize graphics view
+
+    m_quiltingScene = new QGraphicsScene();
+
+    m_patternView->setObjectName(QStringLiteral("patternView"));
+    m_patternView->setMouseTracking(true);
+    m_patternView->setScene(m_quiltingScene);
 
     clear();
 
-    QImage image = origImage.colorSpace().isValid()
-        ? origImage.convertedToColorSpace(QColorSpace::SRgb)
-        : origImage;
+    const auto devicePixelRatio = m_patternView->devicePixelRatioF();
+    m_imageSize = QSizeF(backgroundImage.size()) / devicePixelRatio;
+    QRect imageRect = QRectF(QPointF(0,0), m_imageSize).toRect();
 
-    const auto devicePixelRatio = m_imageLabel->devicePixelRatioF();
-    m_imageSize = QSizeF(image.size()) / devicePixelRatio;
-
-    QPixmap pixmap = QPixmap::fromImage(image);
+    // render background image
+    QPixmap pixmap = QPixmap::fromImage(backgroundImage);
     pixmap.setDevicePixelRatio(devicePixelRatio);
-    m_imageLabel->setPixmap(pixmap);
+    m_quiltingScene->setBackgroundBrush(pixmap);
 
-    const QSizeF targetSize = m_imageLabel->parentWidget()->size();
-    if (m_imageSize.width() > targetSize.width()
-        || m_imageSize.height() > targetSize.height()) {
-        m_initialScaleFactor = qMin(targetSize.width() / m_imageSize.width(),
-                                    targetSize.height() / m_imageSize.height());
-    }
+    // render transparent mask over background image
+    // later also source of optional grid view
+    QGraphicsRectItem *bgMask = m_quiltingScene->addRect(imageRect);
+    bgMask->setBrush(QBrush(Qt::white));
+    bgMask->setOpacity(0.5);
+
+    // how much to zoom in/out each click
     m_maxScaleFactor = 3 * m_initialScaleFactor;
     m_minScaleFactor = m_initialScaleFactor / 3;
     doSetScaleFactor(m_initialScaleFactor);
 
-    statusMessage(msgOpen(name, origImage));
+    m_quiltingScene->setSceneRect(imageRect);
+    m_quiltingScene->update(imageRect);
+
+    statusMessage(msgOpen(name, imgFromFile));
 #if QT_CONFIG(cursor)
     QGuiApplication::restoreOverrideCursor();
 #endif
@@ -178,7 +228,7 @@ void PatternViewer::doSetScaleFactor(qreal scaleFactor)
 {
     m_scaleFactor = scaleFactor;
     const QSize labelSize = (m_imageSize * m_scaleFactor).toSize();
-    m_imageLabel->setFixedSize(labelSize);
+    m_patternView->setFixedSize(labelSize);
     enableZoomActions();
 }
 
@@ -199,7 +249,7 @@ void PatternViewer::resetZoom()
 
 bool PatternViewer::hasContent() const
 {
-    return !m_imageLabel->pixmap().isNull();
+    return true;
 }
 
 void PatternViewer::enableZoomActions()
@@ -216,7 +266,7 @@ void PatternViewer::printDocument(QPrinter *printer) const
         return;
 
     QPainter painter(printer);
-    QPixmap pixmap = m_imageLabel->pixmap();
+    QPixmap pixmap = m_patternView->pixmap();
     QRect rect = painter.viewport();
     QSize size = pixmap.size();
     size.scale(rect.size(), Qt::KeepAspectRatio);

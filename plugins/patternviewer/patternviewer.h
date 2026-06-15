@@ -6,6 +6,7 @@
 
 #include "viewerinterfaces.h"
 
+#include <QGraphicsView>
 #include <QSizeF>
 
 QT_FORWARD_DECLARE_CLASS(QLabel)
@@ -24,6 +25,7 @@ public:
     void init(QFile *file, QWidget *parent, QMainWindow *mainWindow) override;
     QString viewerName() const override { return QLatin1StringView(staticMetaObject.className()); };
     QStringList supportedMimeTypes() const override;
+    QStringList supportedExtensions() const override;
     bool hasContent() const override;
     QByteArray saveState() const override { return {}; }
     bool restoreState(QByteArray &) override { return true; }
@@ -48,7 +50,9 @@ private:
     void doSetScaleFactor(qreal scaleFactor);
     void enableZoomActions();
 
-    QLabel *m_imageLabel{};
+    QGraphicsScene *m_quiltingScene;
+    QGraphicsView *m_patternView;
+
     QAction *m_zoomInAct{};
     QAction *m_zoomOutAct{};
     QAction *m_resetZoomAct{};

@@ -1,7 +1,0 @@
-<RCC>
-  <qresource prefix="/i18n">
-    <file alias="pdfviewer_de.qm">/Users/randy/quilting/quilteditor/build/Qt_6_12_0_for_macOS-Debug/plugins/pdfviewer/pdfviewer_de.qm</file>
-    <file alias="pdfviewer_en.qm">/Users/randy/quilting/quilteditor/build/Qt_6_12_0_for_macOS-Debug/plugins/pdfviewer/pdfviewer_en.qm</file>
-  </qresource>
-</RCC>
-
