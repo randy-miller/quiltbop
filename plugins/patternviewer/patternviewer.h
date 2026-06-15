@@ -62,6 +62,8 @@ private:
     qreal m_minScaleFactor = 1;
     qreal m_maxScaleFactor = 1;
     QSizeF m_imageSize;
+    QRect m_imageRect;
+    QPixmap m_bgPixmap;
 };
 
 #endif //PATTERNVIEWER_H

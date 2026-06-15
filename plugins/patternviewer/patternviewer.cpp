@@ -188,26 +188,17 @@ void PatternViewer::openFile()
 
     const auto devicePixelRatio = m_patternView->devicePixelRatioF();
     m_imageSize = QSizeF(backgroundImage.size()) / devicePixelRatio;
-    QRect imageRect = QRectF(QPointF(0,0), m_imageSize).toRect();
+    m_imageRect = QRectF(QPointF(0,0), m_imageSize).toRect();
 
     // render background image
-    QPixmap pixmap = QPixmap::fromImage(backgroundImage);
-    pixmap.setDevicePixelRatio(devicePixelRatio);
-    m_quiltingScene->setBackgroundBrush(pixmap);
+    m_bgPixmap = QPixmap::fromImage(backgroundImage);
+    m_bgPixmap.setDevicePixelRatio(devicePixelRatio);
 
-    // render transparent mask over background image
-    // later also source of optional grid view
-    QGraphicsRectItem *bgMask = m_quiltingScene->addRect(imageRect);
-    bgMask->setBrush(QBrush(Qt::white));
-    bgMask->setOpacity(0.5);
 
     // how much to zoom in/out each click
-    m_maxScaleFactor = 3 * m_initialScaleFactor;
-    m_minScaleFactor = m_initialScaleFactor / 3;
+    m_maxScaleFactor = 10 * m_initialScaleFactor;
+    m_minScaleFactor = m_initialScaleFactor / 10;
     doSetScaleFactor(m_initialScaleFactor);
-
-    m_quiltingScene->setSceneRect(imageRect);
-    m_quiltingScene->update(imageRect);
 
     statusMessage(msgOpen(name, imgFromFile));
 #if QT_CONFIG(cursor)
@@ -226,9 +217,27 @@ void PatternViewer::setScaleFactor(qreal scaleFactor)
 
 void PatternViewer::doSetScaleFactor(qreal scaleFactor)
 {
+    QTransform transform;
+    transform.scale(scaleFactor, scaleFactor);
+
+    auto newRect = transform.mapRect(m_imageRect);
+
+    m_quiltingScene->clear();
+    m_quiltingScene->setSceneRect(newRect);
+    m_patternView->setFixedSize(newRect.size());
+
+    m_patternView->setBackgroundBrush(
+        m_bgPixmap.transformed(transform));
+
+    // render transparent mask over background image
+    // may also hold grid lines in future
+    QGraphicsRectItem *bgMask = m_quiltingScene->addRect(newRect);
+    bgMask->setBrush(QBrush(Qt::white));
+    bgMask->setPen(QPen(Qt::black));
+    bgMask->setOpacity(0.5);
+
+    m_quiltingScene->update(newRect);
     m_scaleFactor = scaleFactor;
-    const QSize labelSize = (m_imageSize * m_scaleFactor).toSize();
-    m_patternView->setFixedSize(labelSize);
     enableZoomActions();
 }
 
