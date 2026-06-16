@@ -78,7 +78,7 @@ PatternViewer::~PatternViewer() = default;
 void PatternViewer::init(QFile *file, QWidget *parent, QMainWindow *mainWindow)
 {
     m_patternView = new PatternGraphicsView();
-    m_patternView->setFrameShape(QFrame::Box);
+    m_patternView->setFrameShape(QFrame::NoFrame);
     m_patternView->setAlignment(Qt::AlignCenter);
 
     AbstractViewer::init(file, m_patternView, mainWindow);
@@ -230,13 +230,6 @@ void PatternViewer::doSetScaleFactor(qreal scaleFactor)
 
     m_patternView->setBackgroundBrush(
         m_bgPixmap.transformed(transform));
-
-    // render transparent mask over background image
-    // may also hold grid lines in future
-    QGraphicsRectItem *bgMask = m_quiltingScene->addRect(newRect);
-    bgMask->setBrush(QBrush(Qt::white));
-    bgMask->setPen(QPen(Qt::black));
-    bgMask->setOpacity(0.5);
 
     m_quiltingScene->update(newRect);
     m_scaleFactor = scaleFactor;
