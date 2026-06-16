@@ -15,9 +15,15 @@ public:
     void mousePressEvent(QMouseEvent *event) override;
     void leaveEvent(QEvent *event) override;
 
-    void addPiece(QList<QGraphicsItem *> &piece);
 
 private:
+    const QPointF closestLinePoint(const QPointF& targetPoint) const;
+    void addPiece(const QList<QGraphicsItem *> &piece);
+
+    void snapToNextIntersection(QLineF& line);
+
+    void iterateOverLines(std::function<void(QLineF)> accumulator);
+
     QGraphicsItemGroup *m_cursor;
     QGraphicsEllipseItem *m_cursorPoint;
     QGraphicsLineItem *m_cursorLine;
@@ -32,11 +38,13 @@ private:
     std::vector<QGraphicsItemGroup *> m_pieces;
 
     bool m_cursorVisible = false;
+    bool m_drawing = false;
     int m_cursorRadius;
     QPen m_linePen;
     QPen m_guidePen;
     QPen m_pointPen;
     QBrush m_pointBrush;
+    QPointF m_snapPoint;
 
 };
 
