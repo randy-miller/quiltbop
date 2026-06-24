@@ -12,6 +12,8 @@ PatternGraphicsView::~PatternGraphicsView() {
 
 }
 
+bool isSetup = false;
+
 void PatternGraphicsView::setScene(QGraphicsScene *scene) {
     QGraphicsView::setScene(scene);
 
@@ -25,6 +27,7 @@ void PatternGraphicsView::setScene(QGraphicsScene *scene) {
     m_guidePen = QPen(Qt::lightGray, Qt::PenStyle::DashLine);
 
     QMetaObject::invokeMethod(qApp, [this] {
+        isSetup = true;
         // define cursor (mouse point, + vector being drawn
         QList<QGraphicsItem *> cursorItems;
 
@@ -51,6 +54,7 @@ void PatternGraphicsView::setScene(QGraphicsScene *scene) {
         borderPoly << rect.topLeft() << rect.topRight() << rect.bottomRight() << rect.bottomLeft();
 
         addPiece(borderPoly);
+        isSetup = false;
 
     }, Qt::QueuedConnection);
 
@@ -69,7 +73,11 @@ void PatternGraphicsView::addPiece(const QPolygonF &piece) {
     pieceItem->setBrush(QBrush(color, Qt::Dense1Pattern));
 
     if(i == colors.size()) i = 0;
+
     m_pieces << pieceItem;
+    if(!isSetup) {
+        m_currentAction.subdivisions << pieceItem;
+    }
 }
 
 void PatternGraphicsView::drawPreview(QLineF &drawnLine, QLineF &guideLine) {
@@ -121,8 +129,8 @@ void PatternGraphicsView::mouseMoveEvent(QMouseEvent *e) {
             // get guide line & its newly delineated polygons
             extendToBounds(guideLine, subdivisions, removals);
             // keep track of polygons currently defined and replaced
-            m_subdivisions = subdivisions;
-            m_removals = removals;
+            m_currentAction.subdivisionPolys = subdivisions;
+            m_currentAction.removals = removals;
 
             drawPreview(drawnLine, guideLine);
         }
@@ -170,23 +178,42 @@ void PatternGraphicsView::mouseReleaseEvent(QMouseEvent *e) {
     if(e->isEndEvent()) {
 
         // build new pieces from new subdivisions
-        for(auto piece: m_subdivisions) {
+        for(auto piece: m_currentAction.subdivisionPolys) {
             qDebug() << "adding piece";
             addPiece(piece);
         }
 
-        for(auto piece: m_removals) {
+        for(auto piece: m_currentAction.removals) {
             qDebug() << "removing piece";
+            m_currentAction.removalPolys << piece->polygon();
             scene()->removeItem(piece);
             m_pieces.removeAll(piece);
         }
 
-        // reset preview
         resetPreview();
 
-        // end drawing event
         m_drawing = false;
+
+        m_actions.push_front(m_currentAction);
+        m_currentAction.clear();
     }
+}
+
+void PatternGraphicsView::undo() {
+    if(m_actions.isEmpty()) return;
+
+    isSetup = true;
+    DrawingAction last = m_actions.takeFirst();
+
+    for(auto subdivision: last.subdivisions) {
+        scene()->removeItem(subdivision);
+        m_pieces.removeAll(subdivision);
+    }
+
+    for(auto removed: last.removalPolys) {
+        addPiece(removed);
+    }
+    isSetup = false;
 }
 
 // used to continue drawing the guide line until it terminates against another line

@@ -118,6 +118,7 @@ bool MainWindow::openFile(const QString &fileName)
     m_viewer->initViewer(ui->actionBack, ui->actionForward, ui->menuHelp->menuAction());
     restoreViewerSettings();
     ui->scrollArea->setWidget(m_viewer->widget());
+
     return true;
 }
 

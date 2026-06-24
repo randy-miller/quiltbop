@@ -11,10 +11,21 @@ public:
 
     // overrides
     void setScene(QGraphicsScene *scene);
+
+protected:
     void mouseMoveEvent(QMouseEvent *e) override;
     void mousePressEvent(QMouseEvent *event) override;
     void mouseReleaseEvent(QMouseEvent *e) override;
     void leaveEvent(QEvent *event) override;
+    void keyPressEvent(QKeyEvent *event) override {
+        if (event->key() == Qt::Key_BracketLeft) {
+            undo();
+        }
+        // Always call base class implementation
+        QGraphicsView::keyPressEvent(event);
+    }
+
+    void undo();
 
 
 private:
@@ -40,6 +51,7 @@ private:
     QGraphicsLineItem *m_rightVector;
 
     QList<QGraphicsPolygonItem *> m_pieces;
+    QList<QGraphicsPolygonItem *> m_session;
 
     QPen m_linePen;
     QPen m_guidePen;
@@ -49,12 +61,27 @@ private:
     QPointF m_anchorPoint;
     QPointF m_cursorPoint;
 
-    QList<QPolygonF> m_subdivisions;
-    QList<QGraphicsPolygonItem *> m_removals;
 
     bool m_cursorVisible = false;
     bool m_drawing = false;
     int m_cursorRadius;
+
+    struct DrawingAction {
+        QList<QPolygonF> subdivisionPolys;
+        QList<QGraphicsPolygonItem *> subdivisions;
+        QList<QGraphicsPolygonItem *> removals;
+        QList<QPolygonF> removalPolys;
+
+        void clear() {
+            subdivisions.clear();
+            removals.clear();
+        }
+    };
+
+    DrawingAction m_currentAction;
+    QList<DrawingAction> m_actions;
+
+
 };
 
 #endif //

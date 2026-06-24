@@ -188,6 +188,7 @@ QMenu *AbstractViewer::addMenu()
     menuBar()->insertMenu(m_uiAssets.help, menu);
     m_menus.append(menu);
     return menu;
+
 }
 
 void AbstractViewer::cleanup()
