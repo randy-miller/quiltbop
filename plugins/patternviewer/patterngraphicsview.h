@@ -13,21 +13,25 @@ public:
     void setScene(QGraphicsScene *scene);
     void mouseMoveEvent(QMouseEvent *e) override;
     void mousePressEvent(QMouseEvent *event) override;
+    void mouseReleaseEvent(QMouseEvent *e) override;
     void leaveEvent(QEvent *event) override;
 
 
 private:
-    const QPointF closestLinePoint(const QPointF& targetPoint) const;
-    void addPiece(const QList<QGraphicsItem *> &piece);
+    void addPiece(const QPolygonF &piece);
 
-    void snapToNextIntersection(QLineF& line);
+    void extendToBounds(QLineF& line, QList<QPolygonF> &subdivisions, QList<QGraphicsPolygonItem *> &removals);
 
-    void iterateOverLines(std::function<void(QLineF)> accumulator);
+    void drawPreview(QLineF &drawnLine, QLineF &guideLine);
+
+    void resetPreview();
 
     QGraphicsItemGroup *m_cursor;
-    QGraphicsEllipseItem *m_cursorPoint;
-    QGraphicsLineItem *m_cursorLine;
-    QGraphicsLineItem *m_cursorGuide;
+    QGraphicsEllipseItem *m_previewStartPoint;
+    QGraphicsEllipseItem *m_previewAnchorPoint;
+    QGraphicsLineItem *m_previewLine;
+    QGraphicsLineItem *m_previewGuide;
+    QGraphicsEllipseItem *m_previewEndPoint;
 
     QGraphicsItemGroup *m_frame;
     QGraphicsLineItem *m_topVector;
@@ -35,17 +39,22 @@ private:
     QGraphicsLineItem *m_leftVector;
     QGraphicsLineItem *m_rightVector;
 
-    std::vector<QGraphicsItemGroup *> m_pieces;
+    QList<QGraphicsPolygonItem *> m_pieces;
 
-    bool m_cursorVisible = false;
-    bool m_drawing = false;
-    int m_cursorRadius;
     QPen m_linePen;
     QPen m_guidePen;
     QPen m_pointPen;
     QBrush m_pointBrush;
-    QPointF m_snapPoint;
 
+    QPointF m_anchorPoint;
+    QPointF m_cursorPoint;
+
+    QList<QPolygonF> m_subdivisions;
+    QList<QGraphicsPolygonItem *> m_removals;
+
+    bool m_cursorVisible = false;
+    bool m_drawing = false;
+    int m_cursorRadius;
 };
 
 #endif //

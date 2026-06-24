@@ -2,7 +2,7 @@
 
 #include <QGraphicsItem>
 
-QGraphicsEllipseItem *m_cursorPoint;
+QGraphicsEllipseItem *m_previewPoint;
 
 PatternGraphicsView::PatternGraphicsView() : QGraphicsView() {
 
@@ -15,57 +15,92 @@ PatternGraphicsView::~PatternGraphicsView() {
 void PatternGraphicsView::setScene(QGraphicsScene *scene) {
     QGraphicsView::setScene(scene);
 
-    m_cursorRadius = 3;
+    m_cursorRadius = 4;
     m_pointPen = QPen(Qt::black, Qt::PenStyle::DotLine);
-    m_pointPen.setWidth(3);
+    m_pointPen.setWidth(2);
     m_pointBrush = QBrush(Qt::gray, Qt::BrushStyle::SolidPattern);
 
-    m_linePen = QPen(Qt::black);
-    m_linePen.setWidth(3);
+    m_linePen = QPen(Qt::red);
+    m_linePen.setWidth(6);
     m_guidePen = QPen(Qt::lightGray, Qt::PenStyle::DashLine);
 
     QMetaObject::invokeMethod(qApp, [this] {
         // define cursor (mouse point, + vector being drawn
         QList<QGraphicsItem *> cursorItems;
 
-        m_cursorGuide = this->scene()->addLine(QLineF());
-        cursorItems << m_cursorGuide;
+        m_previewGuide = this->scene()->addLine(QLineF());
+        cursorItems << m_previewGuide;
 
-        m_cursorLine = this->scene()->addLine(QLineF());
-        cursorItems << m_cursorLine;
+        m_previewLine = this->scene()->addLine(QLineF());
+        cursorItems << m_previewLine;
 
-        m_cursorPoint = this->scene()->addEllipse(QRectF(0,0,0,0));
-        cursorItems << m_cursorPoint;
+        m_previewStartPoint = this->scene()->addEllipse(QRectF(0,0,0,0));
+        cursorItems << m_previewStartPoint;
+
+        m_previewEndPoint = this->scene()->addEllipse(QRectF(0,0,0,0));
+        cursorItems << m_previewEndPoint;
+
+        m_previewAnchorPoint = this->scene()->addEllipse(QRectF(0,0,0,0));
+        cursorItems << m_previewAnchorPoint;
 
         m_cursor = this->scene()->createItemGroup(cursorItems);
 
-        // every pattern starts with 4 lines framing the image,
-        // forming the starting shape we subdivide
-        QList<QGraphicsItem *> frameItems;
-
         auto rect = this->scene()->sceneRect();
-        m_topVector = this->scene()->addLine(QLineF(rect.topLeft(), rect.topRight()));
-        frameItems << m_topVector;
-        m_leftVector = this->scene()->addLine(QLineF(rect.topLeft(), rect.bottomLeft()));
-        frameItems << m_leftVector;
-        m_rightVector = this->scene()->addLine(QLineF(rect.topRight(), rect.bottomRight()));
-        frameItems << m_rightVector;
-        m_bottomVector = this->scene()->addLine(QLineF(rect.bottomLeft(), rect.bottomRight()));
-        frameItems << m_bottomVector;
 
-        addPiece(frameItems);
+        QPolygonF borderPoly;
+        borderPoly << rect.topLeft() << rect.topRight() << rect.bottomRight() << rect.bottomLeft();
+
+        addPiece(borderPoly);
 
     }, Qt::QueuedConnection);
 
 }
 
-void PatternGraphicsView::addPiece(const QList<QGraphicsItem *> &piece) {
-    auto *pieceGroup = this->scene()->createItemGroup(piece);
-    for(auto *item: pieceGroup->childItems()) {
-        ((QGraphicsLineItem *) item)->setPen(m_linePen);
-    }
+void PatternGraphicsView::addPiece(const QPolygonF &piece) {
+    auto *pieceItem = this->scene()->addPolygon(piece);
 
-    m_pieces.push_back(pieceGroup);
+    static QList<Qt::GlobalColor> colors = {Qt::black, Qt::blue, Qt::red, Qt::yellow, Qt::cyan};
+
+    int i = 0;
+    QColor color(colors[i++]);
+
+    color.setAlpha(100);
+    pieceItem->setPen(QPen(colors[i++]));
+    pieceItem->setBrush(QBrush(color, Qt::Dense1Pattern));
+
+    if(i == colors.size()) i = 0;
+    m_pieces << pieceItem;
+}
+
+void PatternGraphicsView::drawPreview(QLineF &drawnLine, QLineF &guideLine) {
+    m_previewLine->setLine(drawnLine);
+    m_previewGuide->setLine(guideLine);
+
+    auto startPoint = guideLine.p1();
+    auto endPoint = guideLine.p2();
+    auto startPointRect = QRectF(
+        QPointF(startPoint.x() - m_cursorRadius, startPoint.y() - m_cursorRadius),
+        QSizeF(2 * m_cursorRadius, 2 * m_cursorRadius));
+    auto endPointRect = QRectF(
+        QPointF(endPoint.x() - m_cursorRadius, endPoint.y() - m_cursorRadius),
+        QSizeF(2 * m_cursorRadius, 2 * m_cursorRadius));
+
+    auto anchorRect =
+        QRectF(QPointF(m_anchorPoint.x() - m_cursorRadius,
+                       m_anchorPoint.y() - m_cursorRadius), // top-left point
+               QSizeF(2 * m_cursorRadius, 2 * m_cursorRadius));
+    m_previewAnchorPoint->setRect(anchorRect);
+
+    m_previewStartPoint->setRect(startPointRect);
+    m_previewStartPoint->setPen(m_pointPen);
+    m_previewStartPoint->setBrush(m_pointBrush);
+
+    m_previewEndPoint->setRect(endPointRect);
+    m_previewEndPoint->setPen(m_pointPen);
+    m_previewEndPoint->setBrush(m_pointBrush);
+
+    m_previewLine->setPen(m_linePen);
+    m_previewGuide->setPen(m_guidePen);
 }
 
 void PatternGraphicsView::mouseMoveEvent(QMouseEvent *e) {
@@ -73,168 +108,175 @@ void PatternGraphicsView::mouseMoveEvent(QMouseEvent *e) {
 
     const auto x = e->pos().rx();
     const auto y = e->pos().ry();
-    const auto cursorPoint = QPointF(x,y);
+    m_cursorPoint = QPointF(x, y);
 
-    // update cursor on main thread
-    QMetaObject::invokeMethod(qApp, [this, x, y, cursorPoint] {
-        if(!m_drawing)
-            m_snapPoint = closestLinePoint(cursorPoint);
+    if (m_drawing) {
+        if (m_anchorPoint != m_cursorPoint) {
+            auto drawnLine = QLineF(m_anchorPoint, m_cursorPoint);
+            auto guideLine = QLineF(drawnLine);
 
-        // draw cursor point at mouse
-        auto cursorRect = QRectF(QPointF(m_snapPoint.x() - m_cursorRadius, m_snapPoint.y() - m_cursorRadius), // top-left point
-                           QSizeF(2 * m_cursorRadius, 2 * m_cursorRadius));
-        if(cursorRect.isValid())
-            m_cursorPoint->setRect(cursorRect);
+            QList<QPolygonF> subdivisions;
+            QList<QGraphicsPolygonItem *> removals;
 
-        // draw cursor line across mouse
-        m_cursorLine->setLine(QLineF(
-            m_snapPoint,
-            cursorPoint));
+            // get guide line & its newly delineated polygons
+            extendToBounds(guideLine, subdivisions, removals);
+            // keep track of polygons currently defined and replaced
+            m_subdivisions = subdivisions;
+            m_removals = removals;
 
-        auto guideLine = QLineF(m_snapPoint, cursorPoint);
-        guideLine.setLength(qHypot(scene()->sceneRect().height(), scene()->sceneRect().width())); // start with longest valid line
-
-        snapToNextIntersection(guideLine);
-
-        m_cursorGuide->setLine(guideLine);
-
-        if(!m_cursorVisible) {
-            m_cursorPoint->setBrush(m_pointBrush);
-            m_cursorPoint->setPen(m_pointPen);
-
-            m_cursorLine->setPen(m_linePen);
-            m_cursorGuide->setPen(m_guidePen);
-            m_cursorVisible = true;
+            drawPreview(drawnLine, guideLine);
         }
-    }, Qt::QueuedConnection);
-    qDebug() << "got event [" << e->pos().rx() << "," << e->pos().ry() << "]";
+    }
+
+    // qDebug() << "got event [" << e->pos().rx() << "," << e->pos().ry() << "]";
 }
 
 void PatternGraphicsView::mousePressEvent(QMouseEvent *e) {
     if(e->isBeginEvent()) {
-        if(!m_drawing)
-            m_drawing = true;
-        else {
-            QMetaObject::invokeMethod(qApp, [this] {
-                auto line_ptr = scene()->addLine(m_cursorGuide->line());
-                line_ptr->setPen(m_linePen);
-                m_drawing = false;
-            });
-        }
+        m_drawing = true;
+        m_anchorPoint = e->position();
     }
+}
 
+QLineF extendLine(QLineF line, qreal extendStartBy, qreal extendEndBy) {
+    // Get unit vector direction (dx and dy)
+    qreal dx = line.dx();
+    qreal dy = line.dy();
+
+    // Extend the start point in the reverse direction
+    QPointF newP1(line.x1() - (dx * extendStartBy), line.y1() - (dy * extendStartBy));
+
+    // Extend the end point in the forward direction
+    QPointF newP2(line.x2() + (dx * extendEndBy), line.y2() + (dy * extendEndBy));
+
+    return QLineF(newP1, newP2);
+}
+
+void PatternGraphicsView::resetPreview()
+{
+    m_previewStartPoint->setBrush(Qt::NoBrush);
+    m_previewStartPoint->setPen(Qt::NoPen);
+
+    m_previewAnchorPoint->setPen(Qt::NoPen);
+
+    m_previewEndPoint->setBrush(Qt::NoBrush);
+    m_previewEndPoint->setPen(Qt::NoPen);
+
+    m_previewLine->setPen(Qt::NoPen);
+    m_previewGuide->setPen(Qt::NoPen);
+}
+
+void PatternGraphicsView::mouseReleaseEvent(QMouseEvent *e) {
+    if(e->isEndEvent()) {
+
+        // build new pieces from new subdivisions
+        for(auto piece: m_subdivisions) {
+            qDebug() << "adding piece";
+            addPiece(piece);
+        }
+
+        for(auto piece: m_removals) {
+            qDebug() << "removing piece";
+            scene()->removeItem(piece);
+            m_pieces.removeAll(piece);
+        }
+
+        // reset preview
+        resetPreview();
+
+        // end drawing event
+        m_drawing = false;
+    }
 }
 
 // used to continue drawing the guide line until it terminates against another line
-void PatternGraphicsView::snapToNextIntersection(QLineF &line) {
-    QGraphicsLineItem* closestLine = nullptr;
-    auto minDistance = std::numeric_limits<qreal>::max();
+void PatternGraphicsView::extendToBounds(QLineF &line, QList<QPolygonF> &subdivisions, QList<QGraphicsPolygonItem *> &removals) {
+    QLineF drawLine = QLineF(line);
+    qreal min_p1_distance = std::numeric_limits<qreal>::max();
+    qreal min_p2_distance = std::numeric_limits<qreal>::max();
+    QPolygonF parentPoly;
+    QList<QPolygonF> intersectedPolys;
 
+    // do bounded check on our line extended by the max length within parent shape
+    qreal length = qSqrt((scene()->sceneRect().width() * scene()->sceneRect().height()));
+    auto compLine = extendLine(line, length, length);
 
-    // Iterate over all items in the scene
-    for (QGraphicsItem* item : this->scene()->items()) {
-        // Attempt to cast the item to a QGraphicsLineItem
-        QGraphicsLineItem* lineItem = qgraphicsitem_cast<QGraphicsLineItem*>(item);
-        if (lineItem &&
-            lineItem != m_cursorLine && // don't compare against our last drawn guide
-            lineItem != m_cursorGuide) {
+    QList<QPointF> bisection;
 
+    for (QGraphicsPolygonItem *piece: m_pieces) {
+        auto poly = piece->polygon();
+        auto rect = piece->boundingRect();
+
+        bool parentPiece = false;
+
+        // only check squares we've entered with our cursor
+        if(piece->contains(m_anchorPoint)) {
+            parentPiece = true;
+            qDebug() << "got parent piece";
+        } else if(poly.intersects(QPolygonF() << drawLine.p1() << drawLine.p2())) {
+            parentPiece = false;
+            qDebug() << " got intersected piece";
+        } else {
+            continue;
+        }
+
+        qDebug() << "resetting minimum";
+        min_p1_distance = std::numeric_limits<qreal>::max();
+        min_p2_distance = std::numeric_limits<qreal>::max();
+
+        removals << piece;
+
+        QPolygonF subA;
+        QPolygonF subB;
+        QPolygonF *current = &subA;
+
+        for(int i = 0; i < poly.size(); ++i) {
+            *current << poly[i];
+            int nextIndex = i+1;
+            nextIndex = nextIndex < poly.size() ? nextIndex : 0;
+
+            auto polyLine = QLineF(poly[i], poly[nextIndex]);
             QPointF point;
-            if(line.intersects(lineItem->line(), &point)) {
-                if(point == line.p1()) continue; // ignore our own origin
-                auto distance = qHypot(point.x() - line.p2().x(), point.y() - line.p2().y());
-                if(distance < minDistance) {
-                    qDebug() << "distance is " << distance;
-                    line.setP2(point);
-                    minDistance = distance;
-                }
+
+            if(compLine.intersects(polyLine, &point) == QLineF::BoundedIntersection) {
+                bisection << point;
+                // save points for polygons
+                *current << point;
+                current = (current == &subA) ? &subB : &subA;
+                *current << point;
             }
         }
-    }
-}
 
+        subdivisions << subA << subB;
 
-qreal linePointDistance(const QLineF &line, const QPointF &point) {
-    QPointF p1 = line.p1();
-    QPointF p2 = line.p2();
-
-    qreal dx = p2.x() - p1.x();
-    qreal dy = p2.y() - p1.y();
-
-    // Line is just a point
-    if (qFuzzyIsNull(dx) && qFuzzyIsNull(dy)) {
-        return QLineF(p1, point).length();
     }
 
-    // Calculate the t projection parameter
-    qreal u = ((point.x() - p1.x()) * dx + (point.y() - p1.y()) * dy) / (dx * dx + dy * dy);
+    if(bisection.empty())
+        return;
 
-    QPointF closestPoint;
-    if (u <= 0) {
-        closestPoint = p1;
-    } else if (u >= 1) {
-        closestPoint = p2;
-    } else {
-        closestPoint = QPointF(p1.x() + u * dx, p1.y() + u * dy);
-    }
-
-    return QLineF(point, closestPoint).length();
-}
-
-// find the point nearest to the current cursor that falls on a drawn vector
-const QPointF PatternGraphicsView::closestLinePoint(const QPointF& cursorPoint) const {
-    QGraphicsLineItem* closestLine = nullptr;
-    auto minDistance = std::numeric_limits<qreal>::max();
-
-    // Iterate over all items in the scene
-    for (QGraphicsItem* item : this->scene()->items()) {
-        // Attempt to cast the item to a QGraphicsLineItem
-        QGraphicsLineItem* lineItem = qgraphicsitem_cast<QGraphicsLineItem*>(item);
-        if (lineItem &&
-            lineItem != m_cursorLine && // don't compare against our last drawn guide
-            lineItem != m_cursorGuide) {
-
-            QLineF line = lineItem->line();
-
-            // Map the line to scene coordinates (important if items have different parents or local transforms)
-            line.setP1(lineItem->mapToScene(line.p1()));
-            line.setP2(lineItem->mapToScene(line.p2()));
-
-            // Find the closest point on the line segment to our target point
-            qreal distance = linePointDistance(line, cursorPoint);
-
-            // Update the closest line if this is the shortest distance found so far
-            if (distance < minDistance) {
-                closestLine = lineItem;
-                minDistance = distance;
-            }
+    // from set of points of subdivision, get line
+    std::sort(bisection.begin(), bisection.end(), [](const QPointF &a, const QPointF &b) {
+        if (a.x() != b.x()) {
+            return a.x() < b.x(); // Sort by X
         }
-    }
+        return a.y() < b.y();     // Tie-breaker: sort by Y
+    });
 
-    const QLineF line = closestLine->line();
-    QPointF a = line.p1();
-    QPointF b = line.p2();
-
-    QPointF v = b - a;   // Line vector
-    QPointF u = cursorPoint - a; // Point to line start vector
-
-    // Project u onto v, normalized
-    qreal t = QPointF::dotProduct(u, v) / QPointF::dotProduct(v, v);
-
-    // Clamp the point so it stays within the line segment
-    t = qBound(qreal(0.0), t, qreal(1.0));
-
-    // Return the closest point
-    return a + t * v;
+    line.setP1(bisection.first());
+    line.setP2(bisection.last());
 }
 
 void PatternGraphicsView::leaveEvent(QEvent *e) {
     QGraphicsView::leaveEvent(e);
 
-    m_cursorVisible = false;
-    m_cursorLine->setPen(QPen());
-    m_cursorPoint->setPen(QPen());
-    m_cursorPoint->setBrush(QBrush());
+    if(!m_drawing) {
+        m_previewLine->setPen(Qt::NoPen);
+        m_previewGuide->setPen(Qt::NoPen);
+        m_previewStartPoint->setPen(Qt::NoPen);
+        m_previewStartPoint->setBrush(Qt::NoBrush);
+        m_previewEndPoint->setPen(Qt::NoPen);
+        m_previewEndPoint->setBrush(Qt::NoBrush);
+    }
 
 }
 
