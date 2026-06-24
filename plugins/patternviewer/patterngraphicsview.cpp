@@ -63,16 +63,8 @@ void PatternGraphicsView::setScene(QGraphicsScene *scene) {
 void PatternGraphicsView::addPiece(const QPolygonF &piece) {
     auto *pieceItem = this->scene()->addPolygon(piece);
 
-    static QList<Qt::GlobalColor> colors = {Qt::black, Qt::blue, Qt::red, Qt::yellow, Qt::cyan};
-
-    int i = 0;
-    QColor color(colors[i++]);
-
-    color.setAlpha(100);
-    pieceItem->setPen(QPen(colors[i++]));
-    pieceItem->setBrush(QBrush(color, Qt::Dense1Pattern));
-
-    if(i == colors.size()) i = 0;
+    pieceItem->setPen(QPen(Qt::blue));
+    pieceItem->setBrush(Qt::NoBrush);
 
     m_pieces << pieceItem;
     if(!isSetup) {
@@ -206,7 +198,8 @@ void PatternGraphicsView::undo() {
     DrawingAction last = m_actions.takeFirst();
 
     for(auto subdivision: last.subdivisions) {
-        scene()->removeItem(subdivision);
+        if(subdivision->scene() == scene())
+            scene()->removeItem(subdivision);
         m_pieces.removeAll(subdivision);
     }
 
