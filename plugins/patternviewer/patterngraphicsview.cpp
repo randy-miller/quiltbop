@@ -14,6 +14,22 @@ PatternGraphicsView::~PatternGraphicsView() {
 
 bool isSetup = false;
 
+QLineF extendLine(QLineF line, qreal extendStartBy, qreal extendEndBy) {
+    // Get unit vector direction (dx and dy)
+    qreal dx = line.dx();
+    qreal dy = line.dy();
+
+    // Extend the start point in the reverse direction
+    QPointF newP1(line.x1() - (dx * extendStartBy), line.y1() - (dy * extendStartBy));
+
+    // Extend the end point in the forward direction
+    QPointF newP2(line.x2() + (dx * extendEndBy), line.y2() + (dy * extendEndBy));
+
+    return QLineF(newP1, newP2);
+}
+
+
+
 void PatternGraphicsView::setScene(QGraphicsScene *scene) {
     QGraphicsView::setScene(scene);
 
@@ -25,6 +41,9 @@ void PatternGraphicsView::setScene(QGraphicsScene *scene) {
     m_linePen = QPen(Qt::red);
     m_linePen.setWidth(6);
     m_guidePen = QPen(Qt::lightGray, Qt::PenStyle::DashLine);
+
+    m_highlightPen = QPen(Qt::white);
+    m_highlightPen.setWidth(4);
 
     QMetaObject::invokeMethod(qApp, [this] {
         isSetup = true;
@@ -47,6 +66,8 @@ void PatternGraphicsView::setScene(QGraphicsScene *scene) {
         cursorItems << m_previewAnchorPoint;
 
         m_cursor = this->scene()->createItemGroup(cursorItems);
+
+        m_highlightedLine = this->scene()->addLine(QLineF());
 
         auto rect = this->scene()->sceneRect();
 
@@ -103,6 +124,45 @@ void PatternGraphicsView::drawPreview(QLineF &drawnLine, QLineF &guideLine) {
     m_previewGuide->setPen(m_guidePen);
 }
 
+bool PatternGraphicsView::highlightLineUnderCursor() {
+
+    QList<QLineF> coveredLines;
+    for(auto piece: m_pieces) {
+        auto poly = piece->polygon();
+        for(int i = 0; i < poly.size(); ++i) {
+            int nextIndex = i+1;
+            nextIndex = nextIndex < poly.size() ? nextIndex : 0;
+
+            auto polyLine = QLineF(poly[i], poly[nextIndex]);
+            auto angle = polyLine.angle();
+            auto cursorLine = QLineF();
+            cursorLine.setP1(m_cursorPoint);
+            cursorLine.setAngle(angle + 90);
+            cursorLine.setLength(1);
+            auto cursorLineExtended = extendLine(cursorLine, 3, 3);
+            QPointF point;
+            if(polyLine.intersects(cursorLineExtended, &point) == QLineF::BoundedIntersection) {
+                coveredLines << polyLine;
+            }
+        }
+    }
+
+    if(coveredLines.isEmpty())
+        return false;
+
+    // sort by length
+    std::sort(coveredLines.begin(), coveredLines.end(),
+        [](const QLineF &a, const QLineF &b) {
+            return a.length() < b.length();
+        });
+
+    // highlight the shortest covered line
+    m_highlightedLine->setLine(coveredLines[0]);
+    m_highlightedLine->setPen(m_highlightPen);
+
+    return true;
+}
+
 void PatternGraphicsView::mouseMoveEvent(QMouseEvent *e) {
     QGraphicsView::mouseMoveEvent(e);
 
@@ -126,30 +186,32 @@ void PatternGraphicsView::mouseMoveEvent(QMouseEvent *e) {
 
             drawPreview(drawnLine, guideLine);
         }
+    } else {
+        if(!highlightLineUnderCursor()) {
+            m_highlightedLine->setLine(QLineF());
+            m_highlightedLine->setPen(Qt::NoPen);
+        }
     }
 
     // qDebug() << "got event [" << e->pos().rx() << "," << e->pos().ry() << "]";
 }
 
 void PatternGraphicsView::mousePressEvent(QMouseEvent *e) {
-    if(e->isBeginEvent()) {
-        m_drawing = true;
-        m_anchorPoint = e->position();
+    if(e->isBeginEvent() && !m_drawing) {
+        auto button = e->button();
+        if(button == Qt::MouseButton::LeftButton) {
+            m_drawing = true;
+            m_anchorPoint = e->position();
+        } else {
+            deleteHighlightedLine();
+        }
     }
 }
 
-QLineF extendLine(QLineF line, qreal extendStartBy, qreal extendEndBy) {
-    // Get unit vector direction (dx and dy)
-    qreal dx = line.dx();
-    qreal dy = line.dy();
-
-    // Extend the start point in the reverse direction
-    QPointF newP1(line.x1() - (dx * extendStartBy), line.y1() - (dy * extendStartBy));
-
-    // Extend the end point in the forward direction
-    QPointF newP2(line.x2() + (dx * extendEndBy), line.y2() + (dy * extendEndBy));
-
-    return QLineF(newP1, newP2);
+void PatternGraphicsView::deleteHighlightedLine() {
+    // find polygons that overlap highlighted lines
+    // create polygon from union
+    // remove original polygons
 }
 
 void PatternGraphicsView::resetPreview()
@@ -275,12 +337,13 @@ void PatternGraphicsView::extendToBounds(QLineF &line, QList<QPolygonF> &subdivi
         return;
 
     // from set of points of subdivision, get line
-    std::sort(bisection.begin(), bisection.end(), [](const QPointF &a, const QPointF &b) {
-        if (a.x() != b.x()) {
-            return a.x() < b.x(); // Sort by X
-        }
-        return a.y() < b.y();     // Tie-breaker: sort by Y
-    });
+    std::sort(bisection.begin(), bisection.end(),
+        [](const QPointF &a, const QPointF &b) {
+            if (a.x() != b.x()) {
+                return a.x() < b.x(); // Sort by X
+            }
+            return a.y() < b.y();     // Tie-breaker: sort by Y
+        });
 
     line.setP1(bisection.first());
     line.setP2(bisection.last());

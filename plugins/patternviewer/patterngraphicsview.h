@@ -37,12 +37,18 @@ private:
 
     void resetPreview();
 
+    void deleteHighlightedLine();
+
+    bool highlightLineUnderCursor();
+
     QGraphicsItemGroup *m_cursor;
     QGraphicsEllipseItem *m_previewStartPoint;
     QGraphicsEllipseItem *m_previewAnchorPoint;
     QGraphicsLineItem *m_previewLine;
     QGraphicsLineItem *m_previewGuide;
     QGraphicsEllipseItem *m_previewEndPoint;
+
+    QGraphicsLineItem *m_highlightedLine;
 
     QGraphicsItemGroup *m_frame;
     QGraphicsLineItem *m_topVector;
@@ -56,6 +62,7 @@ private:
     QPen m_linePen;
     QPen m_guidePen;
     QPen m_pointPen;
+    QPen m_highlightPen;
     QBrush m_pointBrush;
 
     QPointF m_anchorPoint;
