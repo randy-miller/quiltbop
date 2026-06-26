@@ -49,6 +49,7 @@ private:
     QGraphicsEllipseItem *m_previewEndPoint;
 
     QGraphicsLineItem *m_highlightedLine;
+    QList<QGraphicsPolygonItem *> m_borderPieces;
 
     QGraphicsItemGroup *m_frame;
     QGraphicsLineItem *m_topVector;
@@ -67,10 +68,12 @@ private:
 
     QPointF m_anchorPoint;
     QPointF m_cursorPoint;
+    QLineF m_borderLine;
 
 
     bool m_cursorVisible = false;
     bool m_drawing = false;
+    bool m_clearing = false;
     int m_cursorRadius;
 
     struct DrawingAction {
