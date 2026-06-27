@@ -1,6 +1,7 @@
 #include "patterngraphicsview.h"
 
 #include <QGraphicsItem>
+#include <QRandomGenerator>
 
 QGraphicsEllipseItem *m_previewPoint;
 
@@ -28,7 +29,50 @@ QLineF extendLine(QLineF line, qreal extendStartBy, qreal extendEndBy) {
     return QLineF(newP1, newP2);
 }
 
+bool isOverlapping(const QLineF& line1, const QLineF& line2) {
+    // Check if lines are parallel
+    qreal angle = line1.angleTo(line2);
+    if (!qFuzzyCompare(angle,180) && !qFuzzyCompare(angle,0)) {
+        return false;
+    }
 
+    // 2. Check if the lines are collinear
+    // Line formed by the start points of both lines
+    QLineF p1ToP2(line1.p1(), line2.p1());
+
+    // If the cross product of the connecting line and line1 is not zero, they are not collinear
+    qreal crossProduct = (p1ToP2.dx() * line1.dy()) - (p1ToP2.dy() * line1.dx());
+    if (qAbs(crossProduct) > 0.5) {
+        return false;
+    }
+
+    // Check if bounding rectangles of the line segments overlap
+    // Note: Line endpoints can be reversed, so we take the min/max coordinates
+    int minX1 = qMin(qRound(line1.x1()),(qRound(line1.x2())));
+    int maxX1 = qMax(qRound(line1.x1()),(qRound(line1.x2())));
+    int minX2 = qMin(qRound(line2.x1()),(qRound(line2.x2())));
+    int maxX2 = qMax(qRound(line2.x1()),(qRound(line2.x2())));
+
+    int minY1 = qMin(qRound(line1.y1()),(qRound(line1.y2())));
+    int maxY1 = qMax(qRound(line1.y1()),(qRound(line1.y2())));
+    int minY2 = qMin(qRound(line2.y1()),(qRound(line2.y2())));
+    int maxY2 = qMax(qRound(line2.y1()),(qRound(line2.y2())));
+
+    // Check if bounds overlap in both X and Y dimensions
+    return (minX1 <= maxX2 && maxX1 >= minX2) &&
+           (minY1 <= maxY2 && maxY1 >= minY2);
+}
+
+template<typename T>
+void PatternGraphicsView::iterateOverPoly(QPolygonF &poly, std::function<void(QLineF, int, T&)> fun, T &acc) {
+    for(int i = 0; i < poly.size(); ++i) {
+        int nextIndex = i+1;
+        nextIndex = nextIndex < poly.size() ? nextIndex : 0;
+
+        auto polyLine = QLineF(poly[i], poly[nextIndex]);
+        fun(polyLine, i, acc);
+    }
+}
 
 void PatternGraphicsView::setScene(QGraphicsScene *scene) {
     QGraphicsView::setScene(scene);
@@ -84,7 +128,13 @@ void PatternGraphicsView::setScene(QGraphicsScene *scene) {
 void PatternGraphicsView::addPiece(const QPolygonF &piece) {
     auto *pieceItem = this->scene()->addPolygon(piece);
 
-    pieceItem->setPen(QPen(Qt::blue));
+    static QList<QColor> pens = {Qt::blue, Qt::red, Qt::green, Qt::cyan, Qt::magenta, Qt::yellow};
+
+    // randomly cycle through colors for new pieces
+
+    int i = QRandomGenerator::global()->bounded(pens.size());
+
+    pieceItem->setPen(QPen(i));
     pieceItem->setBrush(Qt::NoBrush);
 
     m_pieces << pieceItem;
@@ -125,43 +175,69 @@ void PatternGraphicsView::drawPreview(QLineF &drawnLine, QLineF &guideLine) {
 }
 
 bool PatternGraphicsView::highlightLineUnderCursor() {
+    static qreal minDist;
+    QLineF closestLine;
+    QPointF lineCursor;
 
-    QList<QLineF> coveredLines;
-
-    // finding new line, borders
+    for(auto piece: m_borderPieces) {
+        piece->setBrush(Qt::NoBrush);
+    }
     m_borderPieces.clear();
+    m_highlightedLineParent = 0;
+    // find closest line within 3 points of cursor
+    minDist = std::numeric_limits<qreal>::max();
     for(auto piece: m_pieces) {
         auto poly = piece->polygon();
-        for(int i = 0; i < poly.size(); ++i) {
-            int nextIndex = i+1;
-            nextIndex = nextIndex < poly.size() ? nextIndex : 0;
-
-            auto polyLine = QLineF(poly[i], poly[nextIndex]);
+        iterateOverPoly<QLineF>(poly, [this, piece](auto polyLine, int i, auto &outLine) {
             auto angle = polyLine.angle();
             auto cursorLine = QLineF();
             cursorLine.setP1(m_cursorPoint);
             cursorLine.setAngle(angle + 90);
             cursorLine.setLength(1);
+
             auto cursorLineExtended = extendLine(cursorLine, 3, 3);
+
             QPointF point;
             if(polyLine.intersects(cursorLineExtended, &point) == QLineF::BoundedIntersection) {
-                coveredLines << polyLine;
-                m_borderPieces << piece;
+                qreal dist = qAbs(QLineF(point, m_cursorPoint).length());
+                if(dist < minDist) {
+                    minDist = dist;
+                    outLine = polyLine;
+                    m_highlightedLineParent = piece;
+                }
             }
-        }
+        }, closestLine);
     }
 
-    if(coveredLines.isEmpty())
-        return false;
+    if(closestLine.isNull()) return false;
 
-    // sort by length
-    std::sort(coveredLines.begin(), coveredLines.end(),
-        [](const QLineF &a, const QLineF &b) {
-            return a.length() < b.length();
-        });
+    // track current parent
+    m_borderPieces << m_highlightedLineParent;
 
-    // highlight the shortest covered line
-    m_borderLine = coveredLines[0];
+    // find all lines that overlap closest line
+    // and their pieces
+    // TODO: cycle between overlapping lines for highlighting
+    QList<QLineF> overlappingLines;
+    for(auto piece: m_pieces) {
+        // we already have this one tracked
+        if(piece == m_highlightedLineParent) continue;
+
+        auto poly = piece->polygon();
+        iterateOverPoly<QList<QLineF>>(poly, [this, closestLine, piece](QLineF polyLine, auto i, QList<QLineF> &overlappingLines) {
+            if(isOverlapping(closestLine, polyLine)) {
+                overlappingLines << polyLine;
+                m_borderPieces << piece;
+            }
+        }, overlappingLines);
+    }
+
+    qDebug() << "Found " << overlappingLines.size() << " overlapping lines and " << m_borderPieces.size() << " border pieces.";
+
+    for(auto piece: m_borderPieces) {
+        piece->setBrush(Qt::BrushStyle::DiagCrossPattern);
+    }
+    // highlight the closest line
+    m_borderLine = closestLine;
     m_highlightedLine->setLine(m_borderLine);
     m_highlightedLine->setPen(m_highlightPen);
 
@@ -209,32 +285,15 @@ void PatternGraphicsView::mousePressEvent(QMouseEvent *e) {
             m_anchorPoint = e->position();
         } else {
             m_clearing = true;
-            deleteHighlightedLine();
+            QGraphicsPolygonItem *result;
+            if(mergePiecesAroundLine(m_highlightedLine->line(), m_borderPieces, result))
+                clearHighlight();
         }
     }
 }
 
-void PatternGraphicsView::deleteHighlightedLine() {
-    QPainterPath combinedPath;
 
-    // Combine the path of each neighbor square
-    // then remove from scene
-    qDebug() << "border pieces are " << m_borderPieces.size();
-    if(!(m_borderPieces.size() == 2)) return;
-
-    qDebug() << "deleting line";
-
-    auto leftPiece = m_borderPieces[0];
-    auto rightPiece = m_borderPieces[1];
-
-    auto leftPoly = leftPiece->polygon();
-    auto rightPoly = rightPiece->polygon();
-
-    auto p1 = m_highlightedLine->line().p1();
-    auto p2 = m_highlightedLine->line().p2();
-
-    int leftP1, leftP2, rightP1, rightP2;
-
+void getPointIndices(QPolygonF leftPoly, QPolygonF rightPoly, QPointF p1, QPointF p2, int &leftP1, int &leftP2, int &rightP1, int &rightP2) {
     // get index of p1 and p2 in left piece
     for(int i = 0; i < leftPoly.size(); ++i) {
         auto p = leftPoly[i];
@@ -256,135 +315,201 @@ void PatternGraphicsView::deleteHighlightedLine() {
             rightP2 = i;
         }
     }
+}
 
-    qDebug() << "leftp1: " << leftP1 << ", leftp2: " << leftP2 << ", rightp1: " << rightP1 << ", rightp2: " << rightP2;
-
-    // do the piece's points follow the same order as the line
-    //       p1 -> p2
-    // p1 -> p2 -> p3 -> p4
-    //  or oppose it
-    //       p2 <- p1
-    // p1 -> p2 -> p3 -> p4
-
-    bool leftWrap = qAbs(leftP2 - leftP1) != 1;
-    bool rightWrap = qAbs(rightP2 - rightP1) != 1;
-
-    bool leftLinewise = leftWrap ? leftP1 != 0 : leftP1 < leftP2;
-    bool rightLinewise = rightWrap? rightP1 != 0 : rightP1 < rightP2;
-
-    // since line is between pieces, two polygons defined clockwise
-    // will have opposite linewise orientations
-    // l2 -> l3  p1  r2 -> r3
-    // ^     |   |   ^     |
-    // |     v   v   |     v
-    // l1 <- l4  p2  r1 <- r4
-    //
-    // new shape should look like
-    //
-    // l2 -> r3
-    // ^     |
-    // |     v
-    // l1 <- r4
-    // algorithm assumes matching polygon orientations
-    // and opposite linewise orientations
-
-    // if not same orientation, reverse right poly
-    // and update indices
-    if(leftLinewise == rightLinewise) {
-        qDebug() << "reversing right poly";
-        std::reverse(rightPoly.begin(), rightPoly.end());
-        int end_index = rightPoly.size() - 1;
-        rightP1 = end_index - rightP1;
-        rightP2 = end_index - rightP2;
-    }
-
-    QPolygonF newPoly;
-
-    // keep joint points to test for convexity
-    QPolygonF newPolyConvexTest;
-
-    // add all left polygon points before the line
-    // then add all right polygon points after the line
-    // then add all right polygon points before the line
-    // then add all left polygon points adfter the line
-    qDebug() << "creating new polygon linewise ? " << (leftLinewise ? "true" : "false");
+// merged piece should look like
+//
+// l2 -> r2 -> r3
+// ^           |
+// |           v
+// l1 <- r1 <- r4
+//
+// since line is between pieces, two polygons defined clockwise
+// will have opposite linewise orientations
+// l2 -> l3  p1  r2 -> r3
+// ^     |   |   ^     |
+// |     v   v   |     v
+// l1 <- l4  p2  r1 <- r4
+//
+// algorithm assumes matching polygon orientations
+// and opposite linewise orientations
+void PatternGraphicsView::mergePolys(QPolygonF leftPoly,
+                    QPolygonF rightPoly,
+                    bool linewise,
+                    int leftP1,
+                    int leftP2,
+                    int rightP1,
+                    int rightP2,
+                    QPolygonF &newPoly) {
+    qDebug() << "creating new polygon linewise ? " << (linewise ? "true" : "false");
     for(int i = 0; i < leftPoly.size(); ++i) {
-        if(i < (leftLinewise ? leftP1 : leftP2) || i > (leftLinewise ? leftP2 : leftP1)) {
+
+        // add the left polygon, in order
+        if(i < (linewise ? leftP1 : leftP2) || i > (linewise ? leftP2 : leftP1)) {
             newPoly << leftPoly[i];
-            newPolyConvexTest << leftPoly[i];
-            qDebug() << "adding leftPoly[" << i << "]";
+            qDebug() << "adding line as leftPoly[" << i << "]";
         }
 
-        if(i == (leftLinewise ? leftP1 : leftP2)) {
-            newPolyConvexTest << leftPoly[i];
-            for(int j = (leftLinewise ? rightP1 : rightP2) + 1;
-                 j < (rightWrap ? rightPoly.size() - 1 : rightPoly.size());
-                 ++j) {
+        if(i == (linewise ? leftP1 : leftP2)) {
+            for(int j = (linewise ? rightP1 : rightP2); j < rightPoly.size(); ++j) {
                 qDebug() << "adding rightPoly[" << j << "]";
                 newPoly << rightPoly[j];
-                newPolyConvexTest << rightPoly[j];
             }
-            if(!rightWrap) {
-                for(int j = 0; j < (leftLinewise ? rightP2 : rightP1); ++j) {
-                    qDebug() << "adding rightPoly[" << j << "]";
-                    newPoly << rightPoly[j];
-                    newPolyConvexTest << rightPoly[j];
-                }
-            }
-        }
-
-        if(i == (leftLinewise ? leftP2 : leftP1)) {
-            newPolyConvexTest << leftPoly[i];
-        }
-    }
-
-    // verify resulting shape is convex by
-    // verifying every corner is consistently > or < 180 degrees
-    bool firstAngle = true;
-    bool obtuse = false;
-    bool convex = true;
-    for(int i = 0; i < newPolyConvexTest.size(); ++i) {
-        auto p1 = newPolyConvexTest[i];
-        int next_1 = i + 1 < newPolyConvexTest.size() ? i + 1 : 0;
-        int next_2 = next_1 + 1 < newPolyConvexTest.size() ? next_1 + 1 : 0;
-        auto p2 = newPolyConvexTest[next_1];
-        auto p3 = newPolyConvexTest[next_2];
-
-        int angle = QLineF(p1, p2).angleTo(QLineF(p2, p3));
-        qDebug() << "got angle " << angle;
-
-        if(angle == 0 || angle == 180) continue;
-        if(firstAngle) {
-            obtuse = angle > 180;
-            firstAngle = false;
-        } else {
-            if(angle > 180) {
-                if(!obtuse) {
-                    convex = false;
-                }
-            } else if(angle < 180) {
-                if(obtuse) {
-                    convex = false;
-                }
+            for(int j = 0; j < (linewise ? rightP1 : rightP2); ++j) {
+                qDebug() << "adding rightPoly[" << j << "]";
+                newPoly << rightPoly[j];
             }
         }
     }
+}
 
-    // delete highlighted line
+void PatternGraphicsView::clearHighlight()
+{
     m_highlightedLine->setLine(QLineF());
     m_highlightedLine->setPen(Qt::NoPen);
 
-    if(!convex) {
-        qDebug() << "resulting shape is convex and invalid";
-        return;
-    }
-
-    leftPiece->setPolygon(newPoly);
-
-    m_pieces.removeAll(rightPiece);
-    scene()->removeItem(rightPiece);
-
+    // don't save border pieces
     m_borderPieces.clear();
+    m_highlightedLineParent = 0;
+
+}
+
+QLineF findMergeLine(QList<QGraphicsPolygonItem *> borderPieces) {
+    return QLineF();
+}
+
+bool PatternGraphicsView::mergePiecesAroundLine(QLineF line, QList<QGraphicsPolygonItem *> borderPieces, QGraphicsPolygonItem *mergedPiece) {
+    QPainterPath combinedPath;
+
+    qDebug() << "border pieces are " << borderPieces.size();
+    if(borderPieces.size() <= 1) {
+        qDebug() << "edge piece cannot be removed";
+        return false;
+    } else {
+        qDebug() << "deleting line";
+
+        auto leftPiece = borderPieces[0];
+        QGraphicsPolygonItem *rightPiece;
+
+        if(borderPieces.size() == 2) {
+            rightPiece = borderPieces[1];
+        } else {
+            auto borderPiecesRemaining = QList(borderPieces);
+            borderPiecesRemaining.pop_front();
+
+            QLineF mergeLine = findMergeLine(borderPiecesRemaining);
+
+            if(mergeLine.isNull() || !mergePiecesAroundLine(mergeLine, borderPiecesRemaining, rightPiece)) {
+                // could not combine right side into valid piece
+                qDebug() << "could not combine bordering pieces";
+                return false;
+            }
+        }
+
+        auto leftPoly = leftPiece->polygon();
+        auto rightPoly = rightPiece->polygon();
+
+        auto p1 = line.p1();
+        auto p2 = line.p2();
+
+        int leftP1, leftP2, rightP1, rightP2;
+
+        getPointIndices(leftPoly, rightPoly, p1, p2, leftP1, leftP2, rightP1, rightP2);
+
+        qDebug() << "leftp1: " << leftP1 << ", leftp2: " << leftP2 << ", rightp1: " << rightP1 << ", rightp2: " << rightP2;
+
+        bool leftWrap = qAbs(leftP2 - leftP1) != 1;
+        bool rightWrap = qAbs(rightP2 - rightP1) != 1;
+
+        // linewise: do the piece's points follow the same order as the line
+        //       p1 -> p2
+        // p1 -> p2 -> p3 -> p4
+        //  or oppose it
+        //       p2 <- p1
+        // p1 -> p2 -> p3 -> p4
+
+        bool leftLinewise = leftWrap ? leftP1 != 0 : leftP1 < leftP2;
+        bool rightLinewise = rightWrap? rightP1 != 0 : rightP1 < rightP2;
+
+
+        // if not same orientation, reverse right poly
+        // and update indices
+        if(leftLinewise == rightLinewise) {
+            qDebug() << "reversing right poly";
+            std::reverse(rightPoly.begin(), rightPoly.end());
+            int end_index = rightPoly.size() - 1;
+            rightP1 = end_index - rightP1;
+            rightP2 = end_index - rightP2;
+        }
+
+        QPolygonF newPoly;
+
+        // add all left polygon points before the line
+        // then add all right polygon points after the line
+        // then add all right polygon points before the line
+        // then add all left polygon points adfter the line
+        mergePolys(leftPoly, rightPoly, leftLinewise, leftP1, leftP2, rightP1, rightP2, newPoly);
+
+        // verify resulting shape is convex by
+        // verifying every corner is consistently > or < 180 degrees
+        bool firstAngle = true;
+        bool obtuse = false;
+        bool convex = true;
+        QList<QPointF> redundantPoints;
+        for(int i = 0; i < newPoly.size(); ++i) {
+            auto p1 = newPoly[i];
+            int next_1 = i + 1 < newPoly.size() ? i + 1 : 0;
+            int next_2 = next_1 + 1 < newPoly.size() ? next_1 + 1 : 0;
+            auto p2 = newPoly[next_1];
+            auto p3 = newPoly[next_2];
+
+            qreal angle = QLineF(p1, p2).angleTo(QLineF(p2, p3));
+            qDebug() << "got angle " << angle;
+
+            if (qFuzzyCompare(angle,180) || angle < qreal(0.1) || qFuzzyCompare(angle, 360)) {
+                // straight angles can be simplified by removing their joining point
+                qDebug() << "found redundant point with angle " << angle;
+                redundantPoints << p2;
+                continue;
+            }
+            if(firstAngle) {
+                obtuse = angle > 180;
+                firstAngle = false;
+            } else {
+                if(angle > 180) {
+                    if(!obtuse) {
+                        convex = false;
+                    }
+                } else if(angle < 180) {
+                    if(obtuse) {
+                        convex = false;
+                    }
+                }
+            }
+        }
+
+        if(convex) {
+            // trim remaining points that bisect straight lines
+            for(auto point: redundantPoints) {
+                qDebug() << "removing redundant point";
+                newPoly.removeAll(point);
+            }
+
+            // update leftPiece to encompass merged piece
+            leftPiece->setPolygon(newPoly);
+
+            mergedPiece = leftPiece;
+
+            // remove all references to right piece
+            m_pieces.removeAll(rightPiece);
+            scene()->removeItem(rightPiece);
+        } else {
+            qDebug() << "resulting shape is concave and invalid";
+            return false;
+        }
+
+        return true;
+    }
 }
 
 void PatternGraphicsView::resetPreview()
@@ -480,7 +605,6 @@ void PatternGraphicsView::extendToBounds(QLineF &line, QList<QPolygonF> &subdivi
             continue;
         }
 
-        qDebug() << "resetting minimum";
         min_p1_distance = std::numeric_limits<qreal>::max();
         min_p2_distance = std::numeric_limits<qreal>::max();
 

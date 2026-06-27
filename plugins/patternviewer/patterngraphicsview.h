@@ -12,6 +12,8 @@ public:
     // overrides
     void setScene(QGraphicsScene *scene);
 
+    void clearHighlight();
+
 protected:
     void mouseMoveEvent(QMouseEvent *e) override;
     void mousePressEvent(QMouseEvent *event) override;
@@ -37,7 +39,7 @@ private:
 
     void resetPreview();
 
-    void deleteHighlightedLine();
+    bool mergePiecesAroundLine(QLineF line, QList<QGraphicsPolygonItem *> borderPieces, QGraphicsPolygonItem *mergedPiece);
 
     bool highlightLineUnderCursor();
 
@@ -49,6 +51,7 @@ private:
     QGraphicsEllipseItem *m_previewEndPoint;
 
     QGraphicsLineItem *m_highlightedLine;
+    QGraphicsPolygonItem *m_highlightedLineParent;
     QList<QGraphicsPolygonItem *> m_borderPieces;
 
     QGraphicsItemGroup *m_frame;
@@ -85,13 +88,28 @@ private:
         void clear() {
             subdivisions.clear();
             removals.clear();
+            subdivisionPolys.clear();
+            removalPolys.clear();
         }
     };
 
     DrawingAction m_currentAction;
     QList<DrawingAction> m_actions;
 
+    // merge two polygons at the point where they meet along a line
+    //
+    void mergePolys(QPolygonF leftPoly, // the polygon to merge into
+                    QPolygonF rightPoly, // the polygon to be merged
+                    bool linewise, // do the left polygon's points meet the line's points in order, or opposite order
+                    int leftP1, // index of the point matching the line's p1 in the left polygon
+                    int leftP2, // index of the point matching the line's p2 in the left polygon
+                    int rightP1, // index of the point matching the line's p1 in the right polygon
+                    int rightP2, // index of the point matching the line's p2 in the left polygon
+                    QPolygonF &newPoly // the merged polygon
+        );
 
+    template<typename T>
+    void iterateOverPoly(QPolygonF &poly, std::function<void(QLineF, int, T&)> fun, T &acc);
 };
 
 #endif //
