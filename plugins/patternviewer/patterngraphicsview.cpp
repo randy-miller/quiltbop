@@ -36,13 +36,13 @@ bool isOverlapping(const QLineF& line1, const QLineF& line2) {
         return false;
     }
 
-    // 2. Check if the lines are collinear
+    // Check if the lines are collinear
     // Line formed by the start points of both lines
     QLineF p1ToP2(line1.p1(), line2.p1());
 
-    // If the cross product of the connecting line and line1 is not zero, they are not collinear
+    // If the cross product of the connecting line and line1 is not close to zero, they are not collinear
     qreal crossProduct = (p1ToP2.dx() * line1.dy()) - (p1ToP2.dy() * line1.dx());
-    if (qAbs(crossProduct) > 0.5) {
+    if (qAbs(crossProduct) > 0.2) {
         return false;
     }
 
@@ -59,8 +59,8 @@ bool isOverlapping(const QLineF& line1, const QLineF& line2) {
     int maxY2 = qMax(qRound(line2.y1()),(qRound(line2.y2())));
 
     // Check if bounds overlap in both X and Y dimensions
-    return (minX1 <= maxX2 && maxX1 >= minX2) &&
-           (minY1 <= maxY2 && maxY1 >= minY2);
+    return (minX1 < maxX2 && maxX1 > minX2) &&
+           (minY1 < maxY2 && maxY1 > minY2);
 }
 
 template<typename T>
@@ -450,8 +450,8 @@ bool PatternGraphicsView::mergePiecesAroundLine(QLineF line, QList<QGraphicsPoly
         // then add all left polygon points adfter the line
         mergePolys(leftPoly, rightPoly, leftLinewise, leftP1, leftP2, rightP1, rightP2, newPoly);
 
-        // verify resulting shape is convex by
-        // verifying every corner is consistently > or < 180 degrees
+        // verify resulting shape is convex by walking its edges
+        // and verify each angle is consistently towards or away from us
         bool firstAngle = true;
         bool obtuse = false;
         bool convex = true;
